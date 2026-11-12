@@ -170,6 +170,12 @@ GymStats/
 
 ---
 
+
+
+## Enhancement (QOL)
+
+ - **Nuevo maximo de repeticiones**: de 2 -> 14 a 2 -> 40
+
 ## Convenciones y decisiones de diseño
 
 - **Estilo visual**: fondo degradado oscuro (`Theme.background`), tarjetas con `.card()` (`Theme.card`, esquinas de 18 pt `.continuous`), color de acento vía `@Environment(\.appAccent)`. Usar siempre estos helpers en vez de colores sueltos.
