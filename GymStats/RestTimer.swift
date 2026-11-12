@@ -82,7 +82,9 @@ final class RestTimer: ObservableObject {
             let duration = max(1, UserDefaults.standard.integer(forKey: "restDuration"))
             let lead = max(0, UserDefaults.standard.integer(forKey: "restNoticeLead"))
             let triggerAt = end - TimeInterval(max(1, duration - min(lead, duration - 1)))
-            if Date() >= triggerAt { notifyUser() }
+            if Date().timeIntervalSince1970 >= triggerAt {
+                notifyUser()
+            }
         }
         if left == 0 { isRunning = false }
     }
