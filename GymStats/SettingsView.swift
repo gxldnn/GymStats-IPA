@@ -11,9 +11,38 @@ struct SettingsView: View {
     @AppStorage("restNoticeLead") private var noticeLead = 0
     @AppStorage("stagnationEnabled") private var stagnationEnabled = true
     @AppStorage("stagnationDays") private var stagnationDays = 28
-    @State private var durationText = "180"
-    @State private var leadText = "0"
+
+    @State private var showDurationControls = false
+    @State private var showLeadControls = false
+    @State private var durationManualText = "3"
+    @State private var leadManualText = "0"
     @State private var pickerItem: PhotosPickerItem?
+
+    private var durationSlider: Binding<Double> {
+        Binding(
+            get: { Double(min(30, max(1, restDuration / 60))) },
+            set: { value in
+                let minutes = min(30, max(1, Int(value.rounded())))
+                restDuration = minutes * 60
+                durationManualText = "\(minutes)"
+                if noticeLead >= restDuration {
+                    noticeLead = restDuration - 1
+                    leadManualText = "\(noticeLead)"
+                }
+            }
+        )
+    }
+
+    private var leadSlider: Binding<Double> {
+        Binding(
+            get: { Double(min(120, max(0, noticeLead))) },
+            set: { value in
+                let seconds = min(restDuration - 1, max(0, Int(value.rounded())))
+                noticeLead = seconds
+                leadManualText = "\(seconds)"
+            }
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -56,9 +85,69 @@ struct SettingsView: View {
                 Section("Cronómetro de descanso") {
                     Toggle("Activar cronómetro automático", isOn: $restEnabled)
                     if restEnabled {
-                        numericField("Tiempo de descanso (minutos)", text: $durationText, example: "3")
-                        numericField("Avisar con antelación (segundos)", text: $leadText, example: "15")
-                        Text("Se inicia únicamente al guardar una serie. Recibirás un solo aviso en el momento elegido; no habrá un segundo aviso al llegar a cero.")
+                        DisclosureGroup(isExpanded: $showDurationControls) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Slider(value: durationSlider, in: 1...30, step: 1)
+                                HStack {
+                                    Text("1 min")
+                                    Spacer()
+                                    Text("30 min")
+                                }
+                                .font(.caption).foregroundStyle(.secondary)
+                                Divider()
+                                Text("Editar manualmente")
+                                    .font(.subheadline.weight(.medium))
+                                HStack {
+                                    Text("Minutos")
+                                    Spacer()
+                                    TextField("Minutos", text: $durationManualText)
+                                        .keyboardType(.numberPad)
+                                        .multilineTextAlignment(.trailing)
+                                        .frame(width: 90)
+                                }
+                            }
+                            .padding(.vertical, 6)
+                        } label: {
+                            HStack {
+                                Text("Tiempo de descanso")
+                                Spacer()
+                                Text("\(restDuration / 60) min")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        DisclosureGroup(isExpanded: $showLeadControls) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Slider(value: leadSlider, in: 0...Double(min(120, max(1, restDuration - 1))), step: 1)
+                                HStack {
+                                    Text("0 s")
+                                    Spacer()
+                                    Text("\(min(120, max(1, restDuration - 1))) s")
+                                }
+                                .font(.caption).foregroundStyle(.secondary)
+                                Divider()
+                                Text("Editar manualmente")
+                                    .font(.subheadline.weight(.medium))
+                                HStack {
+                                    Text("Segundos")
+                                    Spacer()
+                                    TextField("Segundos", text: $leadManualText)
+                                        .keyboardType(.numberPad)
+                                        .multilineTextAlignment(.trailing)
+                                        .frame(width: 90)
+                                }
+                            }
+                            .padding(.vertical, 6)
+                        } label: {
+                            HStack {
+                                Text("Avisar con antelación")
+                                Spacer()
+                                Text("\(noticeLead) s")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        Text("Al guardar una serie se programa una única notificación del sistema. También se muestra como banner si GymStats está abierta; no aparece ningún temporizador ni aviso dentro de la app.")
                             .font(.footnote).foregroundStyle(.secondary)
                         Button("Permitir notificaciones") {
                             RestTimer.shared.requestNotificationPermission()
@@ -83,18 +172,21 @@ struct SettingsView: View {
             }
             .navigationTitle("Configuración")
             .onAppear {
-                durationText = "\(max(1, restDuration / 60))"
-                leadText = "\(noticeLead)"
+                durationManualText = "\(max(1, restDuration / 60))"
+                leadManualText = "\(noticeLead)"
             }
-            .onChange(of: durationText) { _, value in
-                if let n = Int(value), n > 0 {
-                    restDuration = min(n, 120) * 60
-                    noticeLead = min(noticeLead, restDuration - 1)
-                    leadText = "\(noticeLead)"
+            .onChange(of: durationManualText) { _, value in
+                guard let minutes = Int(value), minutes > 0 else { return }
+                restDuration = min(120, minutes) * 60
+                if noticeLead >= restDuration {
+                    noticeLead = restDuration - 1
+                    leadManualText = "\(noticeLead)"
                 }
             }
-            .onChange(of: leadText) { _, value in
-                if let n = Int(value), n >= 0 { noticeLead = min(n, max(0, restDuration - 1)) }
+            .onChange(of: leadManualText) { _, value in
+                guard let seconds = Int(value), seconds >= 0 else { return }
+                noticeLead = min(seconds, max(0, restDuration - 1))
+                if noticeLead != seconds { leadManualText = "\(noticeLead)" }
             }
             .onChange(of: restEnabled) { _, enabled in
                 if !enabled { RestTimer.shared.cancel() }
@@ -110,17 +202,6 @@ struct SettingsView: View {
                     pickerItem = nil
                 }
             }
-        }
-    }
-
-    private func numericField(_ title: String, text: Binding<String>, example: String) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            TextField(example, text: text)
-                .keyboardType(.numberPad)
-                .multilineTextAlignment(.trailing)
-                .frame(width: 90)
         }
     }
 }

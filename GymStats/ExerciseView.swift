@@ -24,11 +24,8 @@ struct SetSliders: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Repeticiones").font(.subheadline).foregroundStyle(.secondary)
-                Text("\(Int(reps))")
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity)
-                Slider(value: $reps, in: 1...40, step: 1)
+                Stepper("Repeticiones: \(Int(reps))", value: $reps, in: 1...40, step: 1)
+                    .font(.headline)
             }
             .card()
         }
@@ -233,7 +230,7 @@ struct ExerciseView: View {
     private func apply(_ entry: SetEntry?) {
         guard let entry else { return }
         weight = entry.weight
-        reps = min(14, max(2, Double(entry.reps)))
+        reps = min(40, max(1, Double(entry.reps)))
     }
 
     private func delete(_ entry: SetEntry) {

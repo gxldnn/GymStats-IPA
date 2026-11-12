@@ -17,7 +17,7 @@ App de iOS para registrar entrenamientos de gimnasio, ver el calendario de asist
 | Persistencia | SwiftData (`Workout`, `SetEntry`) + `@AppStorage` para ajustes |
 | Gráficas | Swift Charts |
 | Idioma | Español (`es_ES`), textos escritos directamente en las vistas (sin `Localizable.strings`) |
-| Apariencia | Siempre oscuro (`.preferredColorScheme(.dark)`) |
+| Apariencia | Configurable: oscuro, claro o según el sistema (`appAppearance`) |
 | Semana | Empieza en lunes (`Calendar.es`) |
 | Generación del proyecto | XcodeGen (`project.yml`), Swift 5.0 |
 | Dependencias externas | Ninguna |
@@ -29,7 +29,7 @@ App de iOS para registrar entrenamientos de gimnasio, ver el calendario de asist
 La app tiene 4 pestañas (`RootView` en `GymStatsApp.swift`):
 
 ### 1. Sesión (`HomeView.swift`)
-- Saludo con el nombre del usuario (si lo ha puesto) y la fecha. Pulsando la foto de perfil se abren los Ajustes.
+- Saludo con el nombre del usuario (si lo ha puesto) y la fecha. La foto de perfil se muestra como avatar; la configuración está en su propia pestaña.
 - Según el estado del día muestra:
   - **Entreno en curso** (`finished == false`): botón "Continuar".
   - **Entreno de hoy completado**: mensaje + opción de entrenar igualmente.
@@ -49,12 +49,12 @@ La app tiene 4 pestañas (`RootView` en `GymStatsApp.swift`):
 ### 3. Ejercicio (`ExerciseView.swift`)
 - Selector de **variante** si el ejercicio tiene (ver tabla de rutinas).
 - Tarjeta **"Última vez"**: series de la última sesión anterior (mismo ejercicio y variante), agrupadas por peso, p. ej. `60 kg × 8, 8, 7`.
-- Sliders de **peso** (0–200 kg, paso 2,5, botones ±) y **repeticiones** (2–14, paso 1). Componente reutilizable `SetSliders`.
+- Selector de **peso** (0–200 kg, paso 2,5, botones ± y slider) y **repeticiones** mediante `Stepper` (1–40), tanto al registrar como al editar una serie. Componente reutilizable `SetSliders`.
 - Al abrir, precarga peso/reps de la última serie registrada (de la variante elegida al cambiar de variante).
 - "Guardar serie N": inserta un `SetEntry` ligado al `Workout`.
 - **Detección de récords**: si hay historial previo de ese ejercicio+variante y `weight > 0`, comprueba nuevo peso máximo y/o nuevo 1RM estimado; si hay récord muestra un banner 🏆 durante 3,5 s y háptico.
 - **PR manual**: tarjeta discreta por ejercicio/variante para guardar como marca personal el peso y repeticiones actuales. Se conserva en `@AppStorage` (`manualPRData`).
-- **Cronómetro de descanso**: al guardar una serie (y solo en ese evento) inicia/reinicia el temporizador configurado. No se inicia al abrir/finalizar el entreno. El aviso se dispara una sola vez en el instante configurado (duración menos antelación); no hay un segundo aviso al llegar a cero.
+- **Cronómetro de descanso**: al guardar una serie (y solo en ese evento) programa una única notificación local del sistema en el instante configurado (duración menos antelación). No muestra temporizador ni aviso dentro de la interfaz. El banner y sonido del sistema también se solicitan cuando la app está en primer plano.
 - Lista de series del entreno con editar (hoja `EditSetView`) y borrar.
 - Si el entreno es de un día pasado, las series nuevas se fechan en ese día (`workout.date + 60 s × nº de series`).
 
@@ -83,7 +83,7 @@ La app tiene 4 pestañas (`RootView` en `GymStatsApp.swift`):
 ### 6. Configuración (`SettingsView.swift`, pestaña propia)
 - Perfil: foto de perfil (PhotosPicker, recortada a cuadrado de 512 px y guardada como JPEG en `@AppStorage`) y nombre.
 - Apariencia: tema oscuro, claro o del sistema y color de acento (azul, naranja, rojo, morado).
-- Cronómetro: activar/desactivar, duración en minutos mediante teclado numérico y antelación del único aviso en segundos. Las notificaciones locales requieren permiso del sistema; con la app abierta también aparece un aviso dentro de la app.
+- Cronómetro: activar/desactivar; duración y antelación mediante sliders desplegables con edición manual numérica. La duración admite 1–120 minutos; el slider ofrece 1–30 minutos. La antelación tiene slider de hasta 120 segundos y permite introducir manualmente valores mayores, sin superar la duración. Las notificaciones locales requieren permiso del sistema y se presentan como banner/sonido incluso con la app abierta (según los ajustes de notificaciones, modos de concentración y resumen programado de iOS).
 - Estancamiento: activar/desactivar y periodo configurable entre 14 y 90 días.
 - Sección preparada para futuras opciones.
 
@@ -161,7 +161,7 @@ GymStats/
   CalendarView.swift         # pestaña Calendario (struct CalendarTabView)
   ProgressTabView.swift      # pestaña Progreso
   SettingsView.swift         # pestaña Configuración y preferencias
-  RestTimer.swift            # temporizador, notificación local y banner in-app
+  RestTimer.swift            # temporizador y notificación local del sistema
   Assets.xcassets/           # AppIcon (icon.png 1024×1024, mancuerna negra sobre fondo oscuro)
 .gitignore
 ```
@@ -169,12 +169,6 @@ GymStats/
 > Nota: `Info.plist` se genera con XcodeGen a partir de `project.yml`. Para regenerar el proyecto: `xcodegen generate`.
 
 ---
-
-
-
-## Enhancement (QOL)
-
- - **Nuevo maximo de repeticiones**: de 2 -> 14 a 2 -> 40
 
 ## Convenciones y decisiones de diseño
 
@@ -217,3 +211,5 @@ GymStats/
 |---|---|---|
 | 2026-11-12 | Creación del README con el contexto inicial de la app (v1.0). | `README.md` |
 | 2026-11-12 | Nueva pestaña Configuración, apariencia configurable, cronómetro por guardado de serie con aviso único, PR manual, detector de estancamiento y variantes de Remo en T. | `GymStatsApp.swift`, `HomeView.swift`, `SettingsView.swift`, `Theme.swift`, `RestTimer.swift`, `ExerciseView.swift`, `CalendarView.swift`, `Routine.swift`, `README.md` |
+| 2026-11-12 | Ampliado el selector de repeticiones de 2–14 a 2–40, también al editar series. Corregidas dos descripciones obsoletas de apariencia y acceso a Configuración. | `ExerciseView.swift`, `README.md` |
+| 2026-11-12 | Eliminado el temporizador/aviso dentro de la app; el aviso pasa a ser una notificación del sistema también en primer plano. Ajustes de descanso con sliders desplegables y edición manual; repeticiones con Stepper 1–40. | `RestTimer.swift`, `SettingsView.swift`, `ExerciseView.swift`, `GymStatsApp.swift`, `README.md` |

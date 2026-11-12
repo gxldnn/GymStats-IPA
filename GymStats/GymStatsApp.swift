@@ -47,7 +47,6 @@ struct RootView: View {
             SettingsView()
                 .tabItem { Label("Configuración", systemImage: "gearshape") }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { RestTimerBanner() }
         .preferredColorScheme((AppAppearance(rawValue: appearanceRaw) ?? .dark).colorScheme)
     }
 }
