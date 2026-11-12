@@ -28,7 +28,7 @@ struct SetSliders: View {
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .frame(maxWidth: .infinity)
-                Slider(value: $reps, in: 2...40, step: 1)
+                Slider(value: $reps, in: 1...40, step: 1)
             }
             .card()
         }
