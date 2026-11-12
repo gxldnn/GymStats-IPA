@@ -1,0 +1,31 @@
+name: GymStats
+options:
+  bundleIdPrefix: com.gxldnn
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  GymStats:
+    type: application
+    platform: iOS
+    sources:
+      - GymStats
+    info:
+      path: GymStats/Info.plist
+      properties:
+        CFBundleDisplayName: GymStats
+        CFBundleDevelopmentRegion: es
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gxldnn.gymstats
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
