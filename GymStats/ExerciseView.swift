@@ -4,33 +4,70 @@ import SwiftData
 struct SetSliders: View {
     @Binding var weight: Double
     @Binding var reps: Double
+    /// Si no es nil, el peso se edita como lastre: el slider mueve este valor y `weight`
+    /// se recalcula como peso corporal + lastre.
+    var ballast: Binding<Double>? = nil
+    var bodyWeight: Double? = nil
 
     var body: some View {
         VStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Peso").font(.subheadline).foregroundStyle(.secondary)
-                HStack {
-                    stepButton("minus") { weight = max(0, weight - 2.5) }
-                    Spacer()
-                    Text("\(formatWeight(weight)) kg")
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                    Spacer()
-                    stepButton("plus") { weight = min(200, weight + 2.5) }
+                if let ballast {
+                    Text("Lastre").font(.subheadline).foregroundStyle(.secondary)
+                    HStack {
+                        stepButton("minus") { ballast.wrappedValue = max(-50, ballast.wrappedValue - 2.5) }
+                        Spacer()
+                        Text(ballastLabel(ballast.wrappedValue))
+                            .font(.system(size: 40, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                        Spacer()
+                        stepButton("plus") { ballast.wrappedValue = min(150, ballast.wrappedValue + 2.5) }
+                    }
+                    Slider(value: ballast, in: -50...150, step: 2.5)
+                    if let bodyWeight {
+                        Text("Peso total: \(formatWeight(bodyWeight + ballast.wrappedValue)) kg (\(formatWeight(bodyWeight)) kg de ti + \(ballastLabel(ballast.wrappedValue)) de lastre)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Label("Define tu peso corporal en Configuración → Perfil para ver el peso total.", systemImage: "exclamationmark.triangle")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                } else {
+                    Text("Peso").font(.subheadline).foregroundStyle(.secondary)
+                    HStack {
+                        stepButton("minus") { weight = max(0, weight - 2.5) }
+                        Spacer()
+                        Text("\(formatWeight(weight)) kg")
+                            .font(.system(size: 40, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                        Spacer()
+                        stepButton("plus") { weight = min(200, weight + 2.5) }
+                    }
+                    Slider(value: $weight, in: 0...200, step: 2.5)
                 }
-                Slider(value: $weight, in: 0...200, step: 2.5)
             }
             .card()
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Repeticiones").font(.subheadline).foregroundStyle(.secondary)
-                Stepper("Repeticiones: \(Int(reps))", value: $reps, in: 1...40, step: 1)
-                    .font(.headline)
+                HStack {
+                    stepButton("minus") { reps = max(1, reps - 1) }
+                    Spacer()
+                    Text("\(Int(reps)) reps")
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                    Spacer()
+                    stepButton("plus") { reps = min(40, reps + 1) }
+                }
+                Slider(value: $reps, in: 1...40, step: 1)
             }
             .card()
         }
         .sensoryFeedback(.selection, trigger: weight)
         .sensoryFeedback(.selection, trigger: reps)
+    }
+
+    private func ballastLabel(_ v: Double) -> String {
+        (v >= 0 ? "+" : "") + formatWeight(v) + " kg"
     }
 
     private func stepButton(_ icon: String, action: @escaping () -> Void) -> some View {
@@ -47,6 +84,7 @@ struct ExerciseView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.appAccent) private var accent
     @Query private var history: [SetEntry]
+    @Query private var records: [ManualRecord]
 
     @State private var variant = ""
     @State private var weight: Double = 20
@@ -56,7 +94,6 @@ struct ExerciseView: View {
     @State private var prTick = 0
     @State private var prMessage: String?
     @State private var editing: SetEntry?
-    @AppStorage("manualPRData") private var manualPRData: Data = Data()
 
     init(workout: Workout, exercise: ExerciseDef) {
         self.workout = workout
@@ -64,10 +101,29 @@ struct ExerciseView: View {
         let name = exercise.name
         _history = Query(filter: #Predicate<SetEntry> { $0.exercise == name },
                          sort: \SetEntry.timestamp)
+        _records = Query(filter: #Predicate<ManualRecord> { $0.exercise == name },
+                         sort: \ManualRecord.date, order: .reverse)
     }
 
     private var todaysSets: [SetEntry] {
         workout.sets.filter { $0.exercise == exercise.name }.sorted { $0.timestamp < $1.timestamp }
+    }
+
+    private var isWeighted: Bool { exercise.isWeighted(variant) }
+    private var bodyWeight: Double? { BodyProfile.weight }
+
+    /// El lastre que se desliza; al cambiarlo, `weight` pasa a ser peso corporal + lastre.
+    private var ballastBinding: Binding<Double> {
+        Binding(
+            get: { weight - (bodyWeight ?? 0) },
+            set: { weight = (bodyWeight ?? 0) + $0 }
+        )
+    }
+
+    private func weightLabel(_ w: Double) -> String {
+        guard isWeighted, let bodyWeight else { return "\(formatWeight(w)) kg" }
+        let ballast = w - bodyWeight
+        return "\(formatWeight(w)) kg total (\(ballast >= 0 ? "+" : "")\(formatWeight(ballast)) kg lastre)"
     }
 
     /// Series del historial que cuentan para la variante elegida.
@@ -93,7 +149,7 @@ struct ExerciseView: View {
             }
         }
         let text = groups
-            .map { "\(formatWeight($0.weight)) kg × \($0.reps.map(String.init).joined(separator: ", "))" }
+            .map { "\(weightLabel($0.weight)) × \($0.reps.map(String.init).joined(separator: ", "))" }
             .joined(separator: "  ·  ")
         return (esDate(lastDay, .dateTime.day().month(.abbreviated)), text)
     }
@@ -117,7 +173,9 @@ struct ExerciseView: View {
                     .card()
                 }
 
-                SetSliders(weight: $weight, reps: $reps)
+                SetSliders(weight: $weight, reps: $reps,
+                          ballast: isWeighted ? ballastBinding : nil,
+                          bodyWeight: isWeighted ? bodyWeight : nil)
 
                 manualPRCard
 
@@ -134,7 +192,7 @@ struct ExerciseView: View {
                             HStack(spacing: 12) {
                                 Text("\(i + 1)").font(.headline).foregroundStyle(.secondary).frame(width: 24)
                                 VStack(alignment: .leading) {
-                                    Text("\(formatWeight(s.weight)) kg × \(s.reps)").font(.body.bold())
+                                    Text("\(weightLabel(s.weight)) × \(s.reps)").font(.body.bold())
                                     if !s.variant.isEmpty {
                                         Text(s.variant).font(.caption).foregroundStyle(.secondary)
                                     }
@@ -160,33 +218,31 @@ struct ExerciseView: View {
         .sensoryFeedback(.warning, trigger: deleteTick)
         .sensoryFeedback(.impact(weight: .heavy), trigger: prTick)
         .overlay(alignment: .top) { prBanner }
-        .sheet(item: $editing) { EditSetView(entry: $0) }
+        .sheet(item: $editing) { EditSetView(entry: $0, weighted: exercise.isWeighted($0.variant), bodyWeight: bodyWeight) }
         .onAppear {
-            let last = lastSet(variant: nil)
-            variant = last?.variant ?? exercise.variants.first ?? ""
-            apply(last)
+            // Siempre se abre con la variante por defecto del ejercicio
+            variant = exercise.defaultVariant ?? exercise.variants.first ?? ""
+            apply(exercise.variants.isEmpty ? lastSet(variant: nil) : lastSet(variant: variant))
         }
         .onChange(of: variant) { _, v in apply(lastSet(variant: v)) }
     }
 
+    private var manualRecord: ManualRecord? {
+        records.first { $0.variant == variant }
+    }
+
     private var manualPRCard: some View {
-        let key = "\(exercise.name)|\(variant)"
-        let record = manualRecords()[key]
-        return HStack(spacing: 8) {
+        HStack(spacing: 8) {
             Image(systemName: "medal.fill").foregroundStyle(.yellow)
             Text("PR").font(.caption.bold())
-            if let record {
-                Text("\(formatWeight(record.weight)) kg × \(record.reps)")
+            if let record = manualRecord {
+                Text("\(weightLabel(record.weight)) × \(record.reps)")
                     .font(.caption).foregroundStyle(accent)
             } else {
                 Text("Sin marcar").font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
-            Button {
-                var records = manualRecords()
-                records[key] = ManualPR(weight: weight, reps: Int(reps), date: .now)
-                if let data = try? JSONEncoder().encode(records) { manualPRData = data }
-            } label: {
+            Button { markRecord() } label: {
                 Label("Marcar", systemImage: "flag")
                     .font(.caption)
             }
@@ -196,8 +252,15 @@ struct ExerciseView: View {
         .padding(.vertical, 4)
     }
 
-    private func manualRecords() -> [String: ManualPR] {
-        (try? JSONDecoder().decode([String: ManualPR].self, from: manualPRData)) ?? [:]
+    private func markRecord() {
+        if let record = manualRecord {
+            record.weight = weight
+            record.reps = Int(reps)
+            record.date = .now
+        } else {
+            context.insert(ManualRecord(exercise: exercise.name, variant: variant, weight: weight, reps: Int(reps)))
+        }
+        try? context.save()
     }
 
     @ViewBuilder
@@ -282,15 +345,18 @@ struct ExerciseView: View {
     }
 }
 
-private struct ManualPR: Codable {
-    let weight: Double
-    let reps: Int
-    let date: Date
-}
-
 struct EditSetView: View {
     @Bindable var entry: SetEntry
+    var weighted = false
+    var bodyWeight: Double? = nil
     @Environment(\.dismiss) private var dismiss
+
+    private var ballastBinding: Binding<Double> {
+        Binding(
+            get: { entry.weight - (bodyWeight ?? 0) },
+            set: { entry.weight = (bodyWeight ?? 0) + $0 }
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -300,7 +366,9 @@ struct EditSetView: View {
                     reps: Binding(
                         get: { Double(entry.reps) },
                         set: { entry.reps = Int($0) }
-                    )
+                    ),
+                    ballast: weighted ? ballastBinding : nil,
+                    bodyWeight: weighted ? bodyWeight : nil
                 )
                 .padding()
             }

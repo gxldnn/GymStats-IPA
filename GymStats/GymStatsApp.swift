@@ -30,13 +30,42 @@ struct GymStatsApp: App {
                 .environmentObject(RestTimer.shared)
                 .environment(\.locale, Locale(identifier: "es_ES"))
         }
-        .modelContainer(for: [Workout.self, SetEntry.self])
+        .modelContainer(for: [Workout.self, SetEntry.self, ManualRecord.self,
+                              RoutineTemplate.self, ExerciseTemplate.self])
     }
 }
 
 struct RootView: View {
+    @Environment(\.modelContext) private var context
     @AppStorage("appAppearance") private var appearanceRaw = AppAppearance.dark.rawValue
+    @ObservedObject private var backup = BackupManager.shared
+    /// Las pantallas esperan a que los datos de versiones anteriores estén al día.
+    @State private var ready = false
+
     var body: some View {
+        ZStack {
+            if ready && !backup.isRestoring {
+                tabs
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.background)
+            }
+        }
+        .preferredColorScheme((AppAppearance(rawValue: appearanceRaw) ?? .dark).colorScheme)
+        .onAppear {
+            guard !ready else { return }
+            migrateManualRecords(context)
+            RoutineLibrary.prepare(context)
+            ready = true
+        }
+        .alert("Copia de seguridad", isPresented: Binding(get: { backup.restoreMessage != nil },
+                                                          set: { if !$0 { backup.restoreMessage = nil } })) {
+            Button("Aceptar") {}
+        } message: {
+            Text(backup.restoreMessage ?? "")
+        }
+    }
+
+    private var tabs: some View {
         TabView {
             HomeView()
                 .tabItem { Label("Sesión", systemImage: "dumbbell.fill") }
@@ -47,6 +76,5 @@ struct RootView: View {
             SettingsView()
                 .tabItem { Label("Configuración", systemImage: "gearshape") }
         }
-        .preferredColorScheme((AppAppearance(rawValue: appearanceRaw) ?? .dark).colorScheme)
     }
 }

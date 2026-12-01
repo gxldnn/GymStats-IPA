@@ -8,6 +8,13 @@ struct WorkoutView: View {
     @Environment(\.appAccent) private var accent
     @State private var confirmFinish = false
     @State private var confirmCancel = false
+    @Query private var routines: [RoutineTemplate]
+    @State private var editingRoutine: RoutineTemplate?
+    @State private var confirmApply = false
+
+    init(workout: Workout) { self.workout = workout }
+
+    private var routine: RoutineTemplate? { routines.first { $0.uuid == workout.routineID && !$0.archived } }
 
     private var cancelTitle: String { workout.finished ? "Eliminar entrenamiento" : "Cancelar entrenamiento" }
 
@@ -20,7 +27,7 @@ struct WorkoutView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                ForEach(workout.routine.exercises) { ex in
+                ForEach(workout.displayExercises) { ex in
                     let count = workout.sets.filter { $0.exercise == ex.name }.count
                     NavigationLink {
                         ExerciseView(workout: workout, exercise: ex)
@@ -59,11 +66,16 @@ struct WorkoutView: View {
             .padding()
         }
         .background(Theme.background)
-        .navigationTitle(workout.routine.title)
+        .navigationTitle(workout.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    if let routine {
+                        Button { editingRoutine = routine } label: {
+                            Label("Editar rutina", systemImage: "slider.horizontal.3")
+                        }
+                    }
                     Button(role: .destructive) { confirmCancel = true } label: {
                         Label(cancelTitle, systemImage: "xmark.circle")
                     }
@@ -71,6 +83,20 @@ struct WorkoutView: View {
                     Image(systemName: "ellipsis.circle")
                 }
             }
+        }
+        .sheet(item: $editingRoutine, onDismiss: offerChanges) { r in
+            NavigationStack {
+                RoutineEditorView(routine: r)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Listo") { editingRoutine = nil } }
+                    }
+            }
+        }
+        .confirmationDialog("¿Usar los cambios también en este entreno?", isPresented: $confirmApply, titleVisibility: .visible) {
+            Button("Aplicar a este entreno") { applyChanges() }
+            Button("Solo a los próximos", role: .cancel) {}
+        } message: {
+            Text("Las series que ya has registrado no se pierden en ningún caso.")
         }
         .confirmationDialog("¿\(cancelTitle)?", isPresented: $confirmCancel, titleVisibility: .visible) {
             Button(cancelTitle, role: .destructive) { discard() }
@@ -96,8 +122,21 @@ struct WorkoutView: View {
             discard()
         } else {
             workout.finished = true
+            try? context.save()
+            BackupManager.shared.autoBackup(context)
             dismiss()
         }
+    }
+
+    /// El entreno guarda su propia lista de ejercicios; al editar la rutina se pregunta si actualizarla.
+    private func offerChanges() {
+        if let routine, routine.plan != workout.plan { confirmApply = true }
+    }
+
+    private func applyChanges() {
+        guard let routine else { return }
+        workout.plan = routine.plan
+        try? context.save()
     }
 
     private func discard() {

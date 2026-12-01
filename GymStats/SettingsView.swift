@@ -62,6 +62,18 @@ struct SettingsView: View {
                     TextField("Tu nombre", text: $userName)
                 }
 
+                Section("Entrenamiento y datos") {
+                    NavigationLink { BodyProfileView() } label: {
+                        Label("Perfil (peso, altura, sexo)", systemImage: "figure.arms.open")
+                    }
+                    NavigationLink { RoutinesListView() } label: {
+                        Label("Rutinas", systemImage: "list.bullet.rectangle")
+                    }
+                    NavigationLink { BackupView() } label: {
+                        Label("Copia de seguridad", systemImage: "externaldrive")
+                    }
+                }
+
                 Section("Apariencia") {
                     Picker("Tema", selection: $appearanceRaw) {
                         ForEach(AppAppearance.allCases) { option in

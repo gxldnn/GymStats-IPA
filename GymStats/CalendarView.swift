@@ -6,6 +6,7 @@ private enum DayStatus { case trained, missed, today, scheduled, rest }
 struct CalendarTabView: View {
     @Query(sort: \Workout.date) private var workouts: [Workout]
     @Query(sort: \SetEntry.timestamp) private var allSets: [SetEntry]
+    @Query(sort: \RoutineTemplate.position) private var routines: [RoutineTemplate]
     @Environment(\.appAccent) private var accent
     @Environment(\.modelContext) private var context
     @AppStorage("startDate") private var startTime: Double = 0
@@ -37,12 +38,14 @@ struct CalendarTabView: View {
 
     private func status(_ d: Date) -> DayStatus {
         if trainedDays[d] != nil { return .trained }
-        let routine = RoutineKind.forDate(d)
-        if d == today { return routine == nil ? .rest : .today }
-        if routine == nil { return .rest }
+        let rest = scheduled(d).isEmpty
+        if d == today { return rest ? .rest : .today }
+        if rest { return .rest }
         if d < today { return d >= firstDay ? .missed : .rest }
         return .scheduled
     }
+
+    private func scheduled(_ d: Date) -> [RoutineTemplate] { RoutineLibrary.scheduled(routines, on: d) }
 
     private func weekStart(_ d: Date) -> Date {
         cal.dateInterval(of: .weekOfYear, for: d)?.start ?? d
@@ -52,21 +55,30 @@ struct CalendarTabView: View {
         cal.date(byAdding: .weekOfYear, value: -1, to: w) ?? w.addingTimeInterval(-7 * 86400)
     }
 
-    /// Una semana cuenta como cumplida con 4 días de entreno (lunes a domingo).
-    private var streaks: (current: Int, best: Int, thisWeek: Int) {
+    /// Días de entreno para cumplir una semana: los que tenía programados (4 si no había ninguno).
+    private func target(_ week: Date) -> Int {
+        let days = (0..<7).filter { i in
+            guard let d = cal.date(byAdding: .day, value: i, to: week) else { return false }
+            return !scheduled(d).isEmpty
+        }.count
+        return days == 0 ? 4 : days
+    }
+
+    /// Una semana cuenta como cumplida al entrenar tantos días como había programados (lunes a domingo).
+    private var streaks: (current: Int, best: Int, thisWeek: Int, target: Int) {
         var counts: [Date: Int] = [:]
         for d in trainedDays.keys { counts[weekStart(d), default: 0] += 1 }
 
         let thisWeek = weekStart(today)
         var w = thisWeek
-        if (counts[w] ?? 0) < 4 { w = previousWeek(w) }   // la semana en curso no rompe la racha
+        if (counts[w] ?? 0) < target(w) { w = previousWeek(w) }   // la semana en curso no rompe la racha
         var current = 0
-        while (counts[w] ?? 0) >= 4 {
+        while (counts[w] ?? 0) >= target(w) {
             current += 1
             w = previousWeek(w)
         }
 
-        let done = counts.filter { $0.value >= 4 }.keys.sorted()
+        let done = counts.filter { $0.value >= target($0.key) }.keys.sorted()
         var best = 0, run = 0
         var prev: Date?
         for d in done {
@@ -74,7 +86,7 @@ struct CalendarTabView: View {
             best = max(best, run)
             prev = d
         }
-        return (current, best, counts[thisWeek] ?? 0)
+        return (current, best, counts[thisWeek] ?? 0, target(thisWeek))
     }
 
     private var cells: [Date?] {
@@ -160,13 +172,13 @@ struct CalendarTabView: View {
             Spacer()
             VStack(alignment: .trailing, spacing: 6) {
                 HStack(spacing: 5) {
-                    ForEach(0..<4, id: \.self) { i in
+                    ForEach(0..<st.target, id: \.self) { i in
                         Circle()
                             .fill(i < st.thisWeek ? accent : Color.white.opacity(0.15))
                             .frame(width: 12, height: 12)
                     }
                 }
-                Text("\(min(st.thisWeek, 4))/4 esta semana").font(.caption).foregroundStyle(.secondary)
+                Text("\(min(st.thisWeek, st.target))/\(st.target) esta semana").font(.caption).foregroundStyle(.secondary)
             }
         }
         .card()
@@ -273,20 +285,20 @@ struct CalendarTabView: View {
 
     @ViewBuilder
     private func detail(for d: Date) -> some View {
-        let routine = RoutineKind.forDate(d)
+        let planned = scheduled(d).map(\.name).joined(separator: " + ")
         let dateText = esDate(d, .dateTime.weekday(.wide).day().month(.wide))
 
         switch status(d) {
         case .trained:
             trainedCard(d)
         case .missed:
-            missedCard(routine, dateText)
+            missedCard(planned, dateText)
             createCard(d)
         case .today:
-            infoCard("Hoy toca \(routine?.title ?? "")", "Aún no has entrenado. ¡A por ello!", "flame.fill", accent)
+            infoCard("Hoy toca \(planned)", "Aún no has entrenado. ¡A por ello!", "flame.fill", accent)
             createCard(d)
         case .scheduled:
-            infoCard("Previsto: \(routine?.title ?? "")", dateText.capitalized, "calendar.badge.clock", .secondary)
+            infoCard("Previsto: \(planned)", dateText.capitalized, "calendar.badge.clock", .secondary)
         case .rest:
             infoCard("Día de descanso", dateText.capitalized, "bed.double.fill", .secondary)
             if d <= today { createCard(d) }
@@ -297,13 +309,16 @@ struct CalendarTabView: View {
         let ws = trainedDays[d] ?? []
         let all = ws.flatMap { $0.sets }
         let grouped = Dictionary(grouping: all, by: { $0.exercise })
-        let order = (ws.first?.routine.exercises.map(\.name) ?? []).filter { grouped[$0] != nil }
+        var order: [String] = []
+        for name in ws.flatMap({ $0.displayExercises.map(\.name) }) where grouped[name] != nil && !order.contains(name) {
+            order.append(name)
+        }
         let volume = all.reduce(0) { $0 + $1.weight * Double($1.reps) }
 
         return VStack(alignment: .leading, spacing: 10) {
             Label("Entreno completado", systemImage: "checkmark.circle.fill")
                 .font(.headline).foregroundStyle(accent)
-            Text(ws.first?.routine.title ?? "").font(.title3.bold())
+            Text(ws.map(\.title).joined(separator: " + ")).font(.title3.bold())
             Text("\(all.count) series · \(Int(volume)) kg de volumen")
                 .font(.subheadline).foregroundStyle(.secondary)
             Divider()
@@ -333,30 +348,31 @@ struct CalendarTabView: View {
     }
 
     private func createCard(_ d: Date) -> some View {
-        let scheduled = RoutineKind.forDate(d)
+        let planned = Set(scheduled(d).map(\.uuid))
         return VStack(alignment: .leading, spacing: 10) {
             Text("Registrar entreno de este día").font(.headline)
             Text("Añade las series a mano para que cuente en el calendario y en el progreso.")
                 .font(.footnote).foregroundStyle(.secondary)
-            ForEach(RoutineKind.allCases, id: \.self) { r in
+            ForEach(routines.filter { !$0.archived }, id: \.uuid) { r in
                 Button { createWorkout(on: d, routine: r) } label: {
                     HStack {
-                        Text(r.title)
-                        if r == scheduled { Text("· toca").foregroundStyle(.secondary) }
+                        Text(r.name)
+                        if planned.contains(r.uuid) { Text("· toca").foregroundStyle(.secondary) }
                         Spacer()
                         Image(systemName: "plus.circle.fill")
                     }
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
+                .disabled(r.activeExercises.isEmpty)
             }
         }
         .card()
     }
 
-    private func createWorkout(on d: Date, routine: RoutineKind) {
+    private func createWorkout(on d: Date, routine: RoutineTemplate) {
         let date = cal.isDateInToday(d) ? Date.now : (cal.date(bySettingHour: 12, minute: 0, second: 0, of: d) ?? d)
-        let w = Workout(date: date, routine: routine)
+        let w = Workout(date: date, routineID: routine.uuid, routineName: routine.name, plan: routine.plan)
         w.finished = true
         context.insert(w)
         path.append(w)
@@ -373,13 +389,13 @@ struct CalendarTabView: View {
         try? context.save()
     }
 
-    private func missedCard(_ routine: RoutineKind?, _ dateText: String) -> some View {
+    private func missedCard(_ planned: String, _ dateText: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(.red)
                 Text("Hoy faltaste al gym").font(.headline)
             }
-            Text("\(dateText.capitalized) te tocaba \(routine?.title ?? "entrenar") y no registraste ninguna serie.")
+            Text("\(dateText.capitalized) te tocaba \(planned) y no registraste ninguna serie.")
                 .font(.subheadline).foregroundStyle(.secondary)
             Text("No pasa nada: vuelve a la rutina en la siguiente sesión.")
                 .font(.footnote).foregroundStyle(.secondary)

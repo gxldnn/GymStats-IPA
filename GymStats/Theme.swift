@@ -36,6 +36,18 @@ extension EnvironmentValues {
     }
 }
 
+enum BodySex: String, CaseIterable, Identifiable {
+    case female, male, unspecified
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .female: "Mujer"
+        case .male: "Hombre"
+        case .unspecified: "Prefiero no decirlo"
+        }
+    }
+}
+
 enum AppAppearance: String, CaseIterable, Identifiable {
     case dark, light, system
     var id: String { rawValue }
