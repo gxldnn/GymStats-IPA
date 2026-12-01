@@ -1,9 +1,6 @@
 # GymStats
 
 App de iOS para registrar entrenamientos de gimnasio, ver el calendario de asistencia y analizar el progreso (pesos, 1RM estimado, volumen y récords). Uso personal, un solo usuario, todo en local (sin backend ni cuentas).
-
-> **Para Claude (o cualquier asistente):** este archivo es el contexto vivo del proyecto. Léelo entero antes de tocar código. Al terminar cada cambio que te pida el usuario, **actualiza este README** (secciones afectadas + entrada nueva en el [Registro de cambios](#registro-de-cambios)). Si algo del código contradice este documento, manda el código: avisa al usuario y corrige el README.
-
 ---
 
 ## Resumen rápido
