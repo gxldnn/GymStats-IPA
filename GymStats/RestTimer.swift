@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 import UserNotifications
 import Combine
+import ActivityKit
+import os.log
 
 @MainActor
 final class RestTimer: ObservableObject {
@@ -13,6 +15,8 @@ final class RestTimer: ObservableObject {
     private var lifecycle: AnyCancellable?
     private let center = UNUserNotificationCenter.current()
     private let notificationID = "gymstats.rest.timer"
+    private var liveActivity: Activity<RestTimerAttributes>?
+    private let log = Logger(subsystem: "com.gxldnn.gymstats", category: "RestTimer")
 
     private init() {
         UNUserNotificationCenter.current().delegate = RestNotificationDelegate.shared
@@ -45,6 +49,7 @@ final class RestTimer: ObservableObject {
         scheduleNotice(after: fireAfter)
         isRunning = true
         remaining = duration
+        startLiveActivity(end: end, duration: duration)
     }
 
     func cancel() {
@@ -53,6 +58,7 @@ final class RestTimer: ObservableObject {
         center.removePendingNotificationRequests(withIdentifiers: [notificationID])
         isRunning = false
         remaining = 0
+        endLiveActivity()
     }
 
     private func restore() {
@@ -60,6 +66,7 @@ final class RestTimer: ObservableObject {
         guard end > Date().timeIntervalSince1970 else { return }
         isRunning = true
         remaining = max(0, Int(ceil(end - Date().timeIntervalSince1970)))
+        liveActivity = Activity<RestTimerAttributes>.activities.first
         if UserDefaults.standard.bool(forKey: "restTimerNoticeSent") {
             return
         }
@@ -72,7 +79,10 @@ final class RestTimer: ObservableObject {
         remaining = left
         // La notificación local programada por iOS es la única alerta.
         // No se sustituye por ningún aviso dentro de la interfaz.
-        if left == 0 { isRunning = false }
+        if left == 0 {
+            isRunning = false
+            endLiveActivity()
+        }
     }
 
     private func scheduleNotice(after seconds: Int) {
@@ -88,6 +98,39 @@ final class RestTimer: ObservableObject {
 
     func requestNotificationPermission() {
         center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+
+    // MARK: Live Activity (pantalla bloqueada y Dynamic Island)
+
+    /// Si el usuario no ha permitido actividades en vivo, se sigue avisando igualmente
+    /// mediante la notificación local: la Live Activity es un extra, nunca el único aviso.
+    private func startLiveActivity(end: Date, duration: Int) {
+        endLiveActivity()
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            log.error("Live Activity no iniciada: areActivitiesEnabled = false")
+            return
+        }
+        let attributes = RestTimerAttributes(duration: duration)
+        let state = RestTimerAttributes.ContentState(endDate: end)
+        do {
+            liveActivity = try Activity.request(
+                attributes: attributes,
+                content: .init(state: state),
+                pushType: nil
+            )
+            log.notice("Live Activity iniciada correctamente, id=\(self.liveActivity?.id ?? "nil", privacy: .public)")
+        } catch {
+            liveActivity = nil
+            log.error("Error al iniciar Live Activity: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func endLiveActivity() {
+        guard let liveActivity else { return }
+        Task {
+            await liveActivity.end(nil, dismissalPolicy: .immediate)
+        }
+        self.liveActivity = nil
     }
 }
 
