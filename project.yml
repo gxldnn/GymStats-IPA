@@ -15,6 +15,7 @@ targets:
     platform: iOS
     sources:
       - GymStats
+      - Shared
     info:
       path: GymStats/Info.plist
       properties:
@@ -25,7 +26,28 @@ targets:
           - UIInterfaceOrientationPortrait
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        NSSupportsLiveActivities: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gxldnn.gymstats
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: GymStatsWidget
+        embed: true
+
+  GymStatsWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - GymStatsWidget
+      - Shared
+    info:
+      path: GymStatsWidget/Info.plist
+      properties:
+        CFBundleDisplayName: GymStatsWidget
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gxldnn.gymstats.widget
+        SKIP_INSTALL: true
