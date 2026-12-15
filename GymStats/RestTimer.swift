@@ -115,7 +115,7 @@ final class RestTimer: ObservableObject {
         do {
             liveActivity = try Activity.request(
                 attributes: attributes,
-                content: .init(state: state),
+                content: .init(state: state, staleDate: nil),
                 pushType: nil
             )
             log.notice("Live Activity iniciada correctamente, id=\(self.liveActivity?.id ?? "nil", privacy: .public)")
