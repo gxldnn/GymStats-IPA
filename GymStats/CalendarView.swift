@@ -21,7 +21,6 @@ struct CalendarTabView: View {
 
     private let cal = Calendar.es
     private let weekdayNames = ["L", "M", "X", "J", "V", "S", "D"]
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
 
     // MARK: Datos
 
@@ -215,12 +214,26 @@ struct CalendarTabView: View {
                 Button { changeMonth(1) } label: { Image(systemName: "chevron.right").frame(width: 40, height: 40) }
             }
 
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(0..<7, id: \.self) { i in
-                    Text(weekdayNames[i]).font(.caption.bold()).foregroundStyle(.secondary)
+            // Grid normal (no "lazy"): un mes son como mucho 42 celdas, y al no reciclar
+            // vistas se evita el parpadeo de texto de otra celda que daba LazyVGrid aquí
+            // dentro del ScrollView al deslizar.
+            VStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    ForEach(0..<7, id: \.self) { i in
+                        Text(weekdayNames[i]).font(.caption.bold()).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
-                ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
-                    if let d { dayCell(d) } else { Color.clear.frame(height: 48) }
+                let rows = cells.chunked(into: 7)
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    HStack(spacing: 6) {
+                        ForEach(Array(row.enumerated()), id: \.offset) { _, d in
+                            Group {
+                                if let d { dayCell(d) } else { Color.clear.frame(height: 48) }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
                 }
             }
         }
@@ -430,4 +443,10 @@ struct CalendarTabView: View {
 
 private extension Array where Element: Hashable {
     func uniqued() -> [Element] { Array(Set(self)).sorted { String(describing: $0) < String(describing: $1) } }
+}
+
+private extension Array {
+    func chunked(into size: Int) -> [[Element]] {
+        stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
+    }
 }
