@@ -3,6 +3,7 @@ import SwiftData
 
 struct HomeView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.appAccent) private var accent
     @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
     @Query(sort: \RoutineTemplate.position) private var routines: [RoutineTemplate]
     @State private var path: [Workout] = []
@@ -17,10 +18,10 @@ struct HomeView: View {
     /// Rutinas de hoy que faltan por hacer (puede haber varias el mismo día, o ninguna).
     private var pendingToday: [RoutineTemplate] {
         let today = RoutineLibrary.scheduled(activeRoutines, on: .now)
-        let done = finishedToday
-        // Entrenar otra rutina en lugar de la prevista también cuenta como hecho.
-        if done.count >= today.count { return [] }
-        return today.filter { r in !done.contains { $0.routineID == r.uuid } }
+        let doneIDs = Set(finishedToday.map(\.routineID))
+        // Cada rutina programada hoy necesita su propio entreno: repetir una no tacha otra,
+        // pero entrenar una rutina que no tocaba hoy (en lugar de la prevista) sí cuenta como hecha.
+        return today.filter { !doneIDs.contains($0.uuid) }
     }
 
     var body: some View {
@@ -50,46 +51,72 @@ struct HomeView: View {
         BackupNotice(workouts: workouts)
 
         if let active {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Entrenamiento en curso").font(.headline)
-                Text(active.title).font(.title2.bold())
-                Text("\(active.sets.count) series registradas").foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 6) {
+                    Image(systemName: "bolt.fill")
+                    Text("Entrenamiento en curso").font(.subheadline.weight(.semibold))
+                }
+                .foregroundStyle(accent)
+                Text(active.title).font(.largeTitle.bold())
+                Text("\(active.sets.count) \(active.sets.count == 1 ? "serie registrada" : "series registradas")")
+                    .font(.subheadline).foregroundStyle(.secondary)
                 Button { path.append(active) } label: {
                     Text("Continuar").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.borderedProminent).controlSize(.large).tint(accent)
             }
             .card()
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(accent.opacity(0.35), lineWidth: 1))
         } else if !pendingToday.isEmpty {
             ForEach(pendingToday, id: \.uuid) { todayCard($0) }
         } else if !finishedToday.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Label("Entreno de hoy completado", systemImage: "checkmark.seal.fill").font(.headline)
-                Text("Buen trabajo. A descansar.").foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.seal.fill").font(.title2).foregroundStyle(accent)
+                    Text("Entreno de hoy completado").font(.headline)
+                }
+                Text("Buen trabajo. A descansar.").font(.subheadline).foregroundStyle(.secondary)
             }
             .card()
             manualSection
         } else {
-            VStack(alignment: .leading, spacing: 8) {
-                Label("Hoy descansas", systemImage: "bed.double.fill").font(.title2.bold())
-                Text("Hoy no hay rutina.").foregroundStyle(.secondary)
-            }
-            .card()
+            emptyTodayCard
             manualSection
         }
+    }
+
+    private var emptyTodayCard: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "bed.double.fill")
+                .font(.system(size: 34))
+                .foregroundStyle(accent.opacity(0.9))
+                .frame(width: 64, height: 64)
+                .background(accent.opacity(0.12), in: Circle())
+            Text("Hoy descansas").font(.title3.bold())
+            Text("No tienes ninguna rutina programada para hoy.")
+                .font(.subheadline).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .card()
     }
 
     private func todayCard(_ r: RoutineTemplate) -> some View {
         let count = r.activeExercises.count
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Hoy toca").font(.headline).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Image(systemName: "calendar")
+                Text("Hoy toca").font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(accent)
             Text(r.name).font(.largeTitle.bold())
-            Text(count == 0 ? "Añade ejercicios en Configuración → Rutinas" : "\(count) ejercicios")
-                .foregroundStyle(.secondary)
+            Text(count == 0 ? "Añade ejercicios en Configuración → Rutinas" : "\(count) \(count == 1 ? "ejercicio" : "ejercicios")")
+                .font(.subheadline).foregroundStyle(.secondary)
             Button { start(r) } label: {
                 Text("Iniciar entrenamiento").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(.borderedProminent).controlSize(.large).tint(accent)
             .disabled(count == 0)
         }
         .card()
@@ -102,12 +129,12 @@ struct HomeView: View {
             ForEach(activeRoutines, id: \.uuid) { r in
                 Button { start(r) } label: {
                     HStack {
-                        VStack(alignment: .leading) {
-                            Text(r.name).font(.body.bold())
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.name).font(.body.weight(.semibold)).foregroundStyle(.primary)
                             Text(WeekdayText.describe(r.currentDays)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Image(systemName: "play.fill")
+                        Image(systemName: "play.fill").foregroundStyle(accent)
                     }
                 }
                 .buttonStyle(.bordered)

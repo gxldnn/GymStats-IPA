@@ -269,7 +269,7 @@ struct ExerciseView: View {
     private var prBanner: some View {
         if let m = prMessage {
             HStack(spacing: 12) {
-                Text("🏆").font(.largeTitle)
+                Image(systemName: "trophy.fill").font(.title).foregroundStyle(.white)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("¡Nuevo récord!").font(.headline)
                     Text(m).font(.subheadline)

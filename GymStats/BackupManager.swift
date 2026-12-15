@@ -457,8 +457,11 @@ final class BackupManager: ObservableObject {
                     e.routine = r
                 }
             }
-            let keep = Set(b.exercises.map(\.id))
-            for e in old where !keep.contains(e.uuid) { context.delete(e) }
+            // En "combinar" no se borra nada que no venga en la copia: solo se añade o actualiza.
+            if replacing {
+                let keep = Set(b.exercises.map(\.id))
+                for e in old where !keep.contains(e.uuid) { context.delete(e) }
+            }
         }
 
         if replacing {

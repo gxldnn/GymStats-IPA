@@ -21,7 +21,7 @@ struct CalendarTabView: View {
 
     private let cal = Calendar.es
     private let weekdayNames = ["L", "M", "X", "J", "V", "S", "D"]
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
 
     // MARK: Datos
 
@@ -195,12 +195,12 @@ struct CalendarTabView: View {
     }
 
     private func chip(_ value: String, _ label: String, _ color: Color) -> some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 3) {
             Text(value).font(.title2.bold()).foregroundStyle(color)
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
+        .padding(.vertical, 14)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -215,12 +215,12 @@ struct CalendarTabView: View {
                 Button { changeMonth(1) } label: { Image(systemName: "chevron.right").frame(width: 40, height: 40) }
             }
 
-            LazyVGrid(columns: columns, spacing: 6) {
+            LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(0..<7, id: \.self) { i in
                     Text(weekdayNames[i]).font(.caption.bold()).foregroundStyle(.secondary)
                 }
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
-                    if let d { dayCell(d) } else { Color.clear.frame(height: 44) }
+                    if let d { dayCell(d) } else { Color.clear.frame(height: 48) }
                 }
             }
         }
@@ -236,6 +236,7 @@ struct CalendarTabView: View {
     private func dayCell(_ d: Date) -> some View {
         let st = status(d)
         let isSelected = d == selected
+        let isToday = d == today
         let number = cal.component(.day, from: d)
 
         return Button {
@@ -244,22 +245,26 @@ struct CalendarTabView: View {
             ZStack {
                 Circle()
                     .fill(fill(st))
-                    .overlay(Circle().stroke(stroke(st), lineWidth: 2))
-                    .frame(width: 38, height: 38)
+                    .overlay(Circle().stroke(stroke(st), lineWidth: isToday ? 2.5 : 2))
+                    .frame(width: 40, height: 40)
                 Text("\(number)")
-                    .font(.callout.weight(.semibold))
+                    .font(.callout.weight(isToday ? .bold : .semibold))
                     .foregroundStyle(st == .rest || st == .scheduled ? Color.secondary : Color.white)
                 if st == .missed {
                     Image(systemName: "xmark")
                         .font(.system(size: 8, weight: .heavy))
                         .foregroundStyle(.red)
-                        .offset(y: 15)
+                        .offset(y: 16)
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 44)
-            .background(isSelected ? Color.white.opacity(0.10) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .frame(height: 48)
+            .background(isSelected ? Color.white.opacity(0.12) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(isSelected ? accent.opacity(0.5) : Color.clear, lineWidth: 1.5)
+            )
         }
         .buttonStyle(.plain)
     }
@@ -393,7 +398,7 @@ struct CalendarTabView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(.red)
-                Text("Hoy faltaste al gym").font(.headline)
+                Text("Faltaste al gym").font(.headline)
             }
             Text("\(dateText.capitalized) te tocaba \(planned) y no registraste ninguna serie.")
                 .font(.subheadline).foregroundStyle(.secondary)

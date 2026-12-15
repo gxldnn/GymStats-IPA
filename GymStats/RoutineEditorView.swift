@@ -488,6 +488,9 @@ struct ExerciseEditorView: View {
     }
 
     private func removeVariant(_ v: String) {
+        if exercise.weightedVariants.contains(v) {
+            RoutineLibrary.setWeighted(false, variant: v, of: exercise, context)
+        }
         saveVariants(exercise.variants.filter { $0 != v }, default: exercise.defaultVariant)
     }
 
