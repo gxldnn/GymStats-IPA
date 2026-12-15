@@ -229,6 +229,13 @@ enum RoutineLibrary {
         try? context.save()
     }
 
+    /// Cambia las series objetivo de un ejercicio (0 = sin objetivo, no se muestra contador).
+    static func setTargetSets(_ n: Int, of exercise: ExerciseTemplate, _ context: ModelContext) {
+        exercise.targetSets = max(0, n)
+        exercise.routine?.updatedAt = .now
+        try? context.save()
+    }
+
     static func reorder(_ items: [ExerciseTemplate], in routine: RoutineTemplate, _ context: ModelContext) {
         for (i, e) in items.enumerated() { e.position = i }
         routine.updatedAt = .now
@@ -400,18 +407,20 @@ enum RoutineLibrary {
         return candidate
     }
 
-    /// Crea las rutinas de siempre. Llevan identificador fijo y fecha de cambio antigua para que,
-    /// al combinar una copia en una app recién instalada, gane tu versión editada y no se dupliquen.
+    /// Crea las rutinas con las que arranca una instalación nueva (ver DefaultRoutines). Llevan
+    /// identificador fijo y fecha de cambio antigua para que, al combinar una copia en una app
+    /// recién instalada, gane tu versión editada y no se dupliquen.
     private static func seed(_ context: ModelContext) {
-        for (i, kind) in RoutineKind.allCases.enumerated() {
-            let r = RoutineTemplate(name: kind.title, position: i)
-            r.uuid = kind.rawValue
-            r.scheduleRaw = "0:" + kind.weekdays.map(String.init).joined(separator: ",")
+        for (i, s) in DefaultRoutines.all.enumerated() {
+            let id = "seed-\(i)"
+            let r = RoutineTemplate(name: s.name, position: i)
+            r.uuid = id
+            r.scheduleRaw = "0:\(s.weekday)"
             r.updatedAt = Date(timeIntervalSince1970: 0)
             context.insert(r)
-            for (j, def) in kind.exercises.enumerated() {
+            for (j, def) in s.exercises.enumerated() {
                 let e = ExerciseTemplate(def: def, position: j)
-                e.uuid = "\(kind.rawValue)-\(def.name)"
+                e.uuid = "\(id)-\(def.name)"
                 context.insert(e)
                 e.routine = r
             }

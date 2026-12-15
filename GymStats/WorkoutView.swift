@@ -29,22 +29,27 @@ struct WorkoutView: View {
 
                 ForEach(workout.displayExercises) { ex in
                     let count = workout.sets.filter { $0.exercise == ex.name }.count
+                    let target = ex.targetSets
+                    let done = target > 0 && count >= target
                     NavigationLink {
                         ExerciseView(workout: workout, exercise: ex)
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(ex.name).font(.headline).foregroundStyle(.primary)
-                                Text(count == 0 ? "Sin series" : "\(count) \(count == 1 ? "serie" : "series")")
+                                Text(count == 0 ? (target > 0 ? "0/\(target) series" : "Sin series")
+                                    : target > 0 ? "\(count)/\(target) series" : "\(count) \(count == 1 ? "serie" : "series")")
                                     .font(.subheadline)
-                                    .foregroundStyle(count == 0 ? Color.secondary : accent)
+                                    .foregroundStyle(count == 0 ? Color.secondary : (done ? accent : Color.primary))
                             }
                             Spacer()
                             if count > 0 {
-                                Text("\(count)")
+                                Text(target > 0 ? "\(count)/\(target)" : "\(count)")
                                     .font(.title3.bold())
                                     .frame(minWidth: 36, minHeight: 36)
-                                    .background(accent.opacity(0.25), in: Circle())
+                                    .padding(.horizontal, target > 0 ? 6 : 0)
+                                    .background((done ? accent : accent.opacity(0.25)), in: Capsule())
+                                    .foregroundStyle(done ? Color.white : Color.primary)
                             }
                             Image(systemName: "chevron.right").foregroundStyle(.secondary)
                         }

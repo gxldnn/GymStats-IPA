@@ -114,6 +114,8 @@ final class ExerciseTemplate {
     var weightedVariantsRaw: String = ""
     /// Si no hay variantes, marca el ejercicio entero como lastre.
     var weightedWhole: Bool = false
+    /// Series objetivo para mostrar un contador (p. ej. "2/4"). 0 = sin objetivo.
+    var targetSets: Int = 0
     var position: Int = 0
     var archived: Bool = false
     var routine: RoutineTemplate?
@@ -125,6 +127,7 @@ final class ExerciseTemplate {
         self.defaultVariant = def.defaultVariant ?? ""
         self.weightedVariantsRaw = def.weightedVariants.subtracting([""]).joined(separator: "\n")
         self.weightedWhole = def.weightedVariants.contains("")
+        self.targetSets = def.targetSets
         self.position = position
     }
 
@@ -145,7 +148,7 @@ final class ExerciseTemplate {
         let list = variants
         return ExerciseDef(name: name, variants: list,
                            defaultVariant: list.contains(defaultVariant) ? defaultVariant : nil,
-                           weightedVariants: weightedVariants)
+                           weightedVariants: weightedVariants, targetSets: targetSets)
     }
 }
 

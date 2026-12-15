@@ -397,6 +397,22 @@ struct ExerciseEditorView: View {
             }
 
             Section {
+                if exercise.targetSets > 0 {
+                    Stepper("\(exercise.targetSets) \(exercise.targetSets == 1 ? "serie" : "series")",
+                           value: targetSetsBinding, in: 1...10)
+                    Button("Quitar objetivo", role: .destructive) { RoutineLibrary.setTargetSets(0, of: exercise, context) }
+                } else {
+                    Button("Fijar un número de series") { RoutineLibrary.setTargetSets(3, of: exercise, context) }
+                }
+            } header: {
+                Text("Objetivo")
+            } footer: {
+                Text(exercise.targetSets > 0
+                    ? "Mientras entrenas, verás cuántas series llevas de las \(exercise.targetSets) previstas."
+                    : "Opcional: si fijas un número, verás tu progreso (por ejemplo 2/4) mientras entrenas.")
+            }
+
+            Section {
                 if exercise.variants.isEmpty {
                     Toggle("Registrar como lastre", isOn: weightedBinding(""))
                 } else {
@@ -410,6 +426,13 @@ struct ExerciseEditorView: View {
                 Text("Con lastre, el número que deslizas es el peso añadido (un disco, un cinturón). La app lo suma a tu peso corporal, que defines en Configuración → Perfil, para calcular el peso total de la serie.")
             }
         }
+    }
+
+    private var targetSetsBinding: Binding<Int> {
+        Binding(
+            get: { exercise.targetSets },
+            set: { RoutineLibrary.setTargetSets($0, of: exercise, context) }
+        )
     }
 
     private func weightedBinding(_ variant: String) -> Binding<Bool> {

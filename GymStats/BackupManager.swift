@@ -445,6 +445,8 @@ final class BackupManager: ObservableObject {
                     e.name = x.def.name
                     e.variants = x.def.variants
                     e.defaultVariant = x.def.defaultVariant ?? ""
+                    e.weightedVariants = x.def.weightedVariants
+                    e.targetSets = x.def.targetSets
                     e.position = x.position
                     e.archived = x.archived
                 } else {

@@ -30,11 +30,12 @@ La app funciona completamente en local mediante SwiftData. No requiere cuenta, n
 - Pantalla de inicio que muestra la rutina o rutinas programadas para el dia segun el calendario configurado.
 - Si hay un entrenamiento en curso, permite continuarlo en lugar de empezar uno nuevo.
 - Si ya se completo el entrenamiento del dia, lo indica y ofrece la opcion de registrar un entrenamiento adicional de forma manual.
-- Dentro de un entrenamiento, cada ejercicio muestra cuantas series lleva registradas y permite entrar a registrar nuevas.
+- Dentro de un entrenamiento, cada ejercicio muestra cuantas series lleva registradas y permite entrar a registrar nuevas. Si el ejercicio tiene un numero de series objetivo configurado, se muestra como contador de progreso (por ejemplo, 2/4) en lugar del simple recuento.
 - Por cada ejercicio:
   - Selector de variante (si el ejercicio tiene mas de una).
   - Resumen de la ultima sesion registrada para esa variante.
   - Controles de peso y repeticiones mediante deslizadores y botones de paso rapido.
+  - En ejercicios marcados como "lastre" (por ejemplo, dominadas o fondos), el deslizador registra el peso añadido (un disco, un cinturon lastrado) en lugar del peso total; la app suma automaticamente el peso corporal definido en el perfil para calcular y guardar el peso total de la serie.
   - Deteccion automatica de record personal (por peso maximo y por 1RM estimado), con aviso visual y vibracion.
   - Marcado manual de record por variante, independiente del calculo automatico.
   - Edicion y borrado de series ya registradas dentro de la sesion.
@@ -76,9 +77,11 @@ La app funciona completamente en local mediante SwiftData. No requiere cuenta, n
 - Dentro de una rutina se pueden añadir, reordenar y quitar ejercicios, y editar sus variantes y la variante predeterminada.
 - Un ejercicio o una rutina con historial registrado no se borra al quitarse: se archiva, y su progreso sigue disponible en la seccion de Progreso. Puede recuperarse en cualquier momento.
 - Renombrar un ejercicio o una variante actualiza de forma coherente todas las series, records y rutinas que lo referencian, evitando que el historial se divida por un simple cambio de nombre o una errata.
+- Cada ejercicio (o cada variante, si tiene varias) puede marcarse como "lastre" desde su pantalla de edicion, y puede definirse o quitarse su numero de series objetivo.
 - Al añadir un ejercicio nuevo, la app sugiere los ejercicios ya existentes para evitar duplicados por diferencias de mayusculas, acentos o espacios.
 - Un entrenamiento ya iniciado conserva la lista de ejercicios que tenia al empezar; si la rutina se edita mientras ese entrenamiento esta en curso, se pregunta si los cambios deben aplicarse tambien a el.
-- La primera vez que se instala esta version, se crean automaticamente las rutinas que ya existian, preservando todo el historial.
+- Cada ejercicio puede tener un numero de series objetivo, editable desde su pantalla de edicion. Si se define, durante el entrenamiento se muestra un contador de progreso (por ejemplo, 2/4) tanto en la lista de ejercicios como en la pantalla de registro; si no se define, no se muestra ningun contador.
+- La primera vez que se instala la app se crean automaticamente cuatro rutinas de ejemplo (Empuje, Tiron, Torso y Brazo-hombro-antebrazo, programadas de lunes a viernes), ya con sus series objetivo configuradas. Pueden editarse o borrarse libremente como cualquier otra rutina.
 
 ### Copia de seguridad
 
@@ -98,6 +101,7 @@ La app funciona completamente en local mediante SwiftData. No requiere cuenta, n
 ### Configuracion
 
 - Nombre y foto de perfil del usuario.
+- Perfil corporal: peso, altura y sexo, usados para calcular el peso total en ejercicios con lastre.
 - Tema de apariencia (oscuro, claro o segun el sistema) y color de acento.
 - Configuracion del temporizador de descanso: activacion, duracion y aviso con antelacion antes de que termine.
 - Configuracion de la deteccion de estancamiento: activacion y numero de dias sin mejora que la dispara.
@@ -154,3 +158,5 @@ Pasos:
 ## 6. Notas de migracion
 
 Esta version incorpora cambios en el modelo de datos respecto a versiones anteriores (identificadores estables en entrenamientos y series, y rutinas como entidades editables en lugar de estar fijas en el codigo). La migracion se ejecuta una unica vez al abrir la aplicacion tras actualizar, es segura de repetir y no requiere ninguna accion por parte del usuario. Los datos existentes, incluidos los records marcados manualmente, se conservan integros.
+
+Si la instalacion ya tenia al menos una rutina creada (incluida la rutina fija, no editable, de versiones muy antiguas), las nuevas rutinas de ejemplo no se añaden automaticamente para no interferir con lo que el usuario ya tenga configurado; pueden crearse manualmente desde la pantalla de gestion de rutinas. El historial de series de ejercicios anteriores no se fusiona automaticamente con los ejercicios de las rutinas nuevas si no comparten exactamente el mismo nombre; renombrar un ejercicio desde la pantalla de edicion (Configuracion → Rutinas) para que coincida con el nuevo nombre une el historial de ambos de forma automatica.

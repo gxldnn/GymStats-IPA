@@ -180,7 +180,9 @@ struct ExerciseView: View {
                 manualPRCard
 
                 Button { save() } label: {
-                    Label("Guardar serie \(todaysSets.count + 1)", systemImage: "checkmark.circle.fill")
+                    Label(exercise.targetSets > 0
+                        ? "Guardar serie \(todaysSets.count + 1) de \(exercise.targetSets)"
+                        : "Guardar serie \(todaysSets.count + 1)", systemImage: "checkmark.circle.fill")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)

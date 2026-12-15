@@ -8,16 +8,20 @@ struct ExerciseDef: Identifiable, Hashable, Codable {
     /// Variantes en modo lastre: el peso que se desliza es el lastre añadido, no el peso total.
     /// Si el ejercicio no tiene variantes, se usa la cadena vacía para marcar el ejercicio entero.
     var weightedVariants: Set<String> = []
+    /// Series objetivo para mostrar un contador (p. ej. "2/4"). 0 = sin objetivo, no se muestra.
+    var targetSets: Int = 0
     var id: String { name }
 
-    init(name: String, variants: [String] = [], defaultVariant: String? = nil, weightedVariants: Set<String> = []) {
+    init(name: String, variants: [String] = [], defaultVariant: String? = nil,
+        weightedVariants: Set<String> = [], targetSets: Int = 0) {
         self.name = name
         self.variants = variants
         self.defaultVariant = defaultVariant
         self.weightedVariants = weightedVariants
+        self.targetSets = targetSets
     }
 
-    /// Manual para que una copia de seguridad creada antes de "weightedVariants" se siga leyendo:
+    /// Manual para que una copia de seguridad creada antes de añadir un campo se siga leyendo:
     /// la decodificación sintetizada por el compilador exige la clave si el tipo no es opcional.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -25,6 +29,7 @@ struct ExerciseDef: Identifiable, Hashable, Codable {
         variants = try c.decodeIfPresent([String].self, forKey: .variants) ?? []
         defaultVariant = try c.decodeIfPresent(String.self, forKey: .defaultVariant)
         weightedVariants = try c.decodeIfPresent(Set<String>.self, forKey: .weightedVariants) ?? []
+        targetSets = try c.decodeIfPresent(Int.self, forKey: .targetSets) ?? 0
     }
 
     /// Si esta variante (o el ejercicio sin variantes) se registra en modo lastre.
